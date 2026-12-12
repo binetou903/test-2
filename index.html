@@ -1,89 +1,232 @@
-
+<!DOCTYPE html>
 <html lang="fr">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Mur des idées</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gestion des Utilisateurs & Authentification</title>
   <style>
-    body { font-family: system-ui, sans-serif; max-width: 640px; margin: 2rem auto; padding: 0 1rem; background: #f6f7fb; color: #222; }
-    form { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: 1.5rem; }
-    input { padding: .6rem; border: 1px solid #ccc; border-radius: 8px; font-size: 1rem; }
-    #texte { flex: 1 1 300px; }
-    button { padding: .6rem 1rem; border: 0; border-radius: 8px; background: #3b5bdb; color: #fff; font-size: 1rem; cursor: pointer; }
-    .idee { background: #fff; border-radius: 10px; padding: .8rem 1rem; margin: .5rem 0; display: flex; justify-content: space-between; align-items: center; gap: 1rem; box-shadow: 0 1px 3px #0002; }
-    .auteur { color: #888; font-size: .85rem; margin-top: .2rem; }
-    .vote { background: #edf2ff; color: #3b5bdb; white-space: nowrap; }
-    #statut { color: #888; font-size: .85rem; }
+    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    body { background: #f0f4f8; color: #1e293b; margin: 0; padding: 30px 15px; }
+    .container { max-width: 900px; margin: 0 auto; display: grid; gap: 24px; }
+    .card { background: #ffffff; padding: 24px; border-radius: 10px; box-shadow: 0 4px 12px rgba(0,0,0,0.06); }
+    h1, h2 { margin-top: 0; color: #1b365d; }
+    .tabs { display: flex; gap: 10px; margin-bottom: 20px; border-bottom: 2px solid #e2e8f0; padding-bottom: 10px; }
+    .tab-btn { background: none; border: none; padding: 8px 16px; cursor: pointer; font-weight: 600; color: #64748b; border-radius: 6px; }
+    .tab-btn.active { background: #1b365d; color: #ffffff; }
+    .form-group { margin-bottom: 14px; }
+    label { display: block; font-size: 0.9rem; font-weight: 600; margin-bottom: 5px; }
+    input { width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.95rem; }
+    button.primary { background: #1b365d; color: #fff; border: none; padding: 10px 18px; border-radius: 6px; font-weight: 600; cursor: pointer; }
+    button.primary:hover { background: #132744; }
+    .link-btn { background: none; border: none; color: #2563eb; cursor: pointer; text-decoration: underline; padding: 0; font-size: 0.9rem; }
+    .alert { padding: 10px 14px; border-radius: 6px; margin-bottom: 15px; font-size: 0.9rem; display: none; }
+    .alert.success { background: #dcfce7; color: #166534; display: block; }
+    .alert.error { background: #fee2e2; color: #991b1b; display: block; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    th, td { text-align: left; padding: 12px; border-bottom: 1px solid #e2e8f0; }
+    th { background: #f8fafc; color: #1b365d; font-weight: 600; }
+    .hidden { display: none; }
+    .session-bar { background: #e0f2fe; color: #075985; padding: 12px 16px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; }
   </style>
 </head>
 <body>
-  <h1>💡 Mur des idées</h1>
-  <p>Proposez une idée et votez pour les meilleures. Tout s'affiche en direct chez tout le monde.</p>
+  <div class="container">
+    <!-- Barre utilisateur connecté -->
+    <div id="sessionBar" class="session-bar hidden">
+      <span id="welcomeText"></span>
+      <button class="primary" onclick="logout()">Se déconnecter</button>
+    </div>
 
-  <form id="form">
-    <input id="texte" placeholder="Votre idée…" minlength="3" maxlength="200" required>
-    <input id="auteur" placeholder="Prénom (facultatif)" maxlength="40">
-    <button>Publier</button>
-  </form>
+    <!-- Bloc Authentification -->
+    <div class="card">
+      <div class="tabs">
+        <button class="tab-btn active" id="tabLogin" onclick="showView('login')">Connexion</button>
+        <button class="tab-btn" id="tabRegister" onclick="showView('register')">Créer un compte</button>
+        <button class="tab-btn" id="tabForgot" onclick="showView('forgot')">Mot de passe oublié</button>
+      </div>
 
-  <p id="statut">Connexion…</p>
-  <div id="liste"></div>
+      <div id="messageBox" class="alert"></div>
 
-  <script type="module">
-    import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm'
+      <!-- Formulaire de Connexion -->
+      <form id="loginForm" onsubmit="handleLogin(event)">
+        <h2>Connexion</h2>
+        <div class="form-group">
+          <label for="loginEmail">Adresse email</label>
+          <input type="email" id="loginEmail" required placeholder="exemple@domaine.com" />
+        </div>
+        <div class="form-group">
+          <label for="loginPassword">Mot de passe</label>
+          <input type="password" id="loginPassword" required placeholder="Votre mot de passe" />
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <button type="submit" class="primary">Se connecter</button>
+          <button type="button" class="link-btn" onclick="showView('forgot')">Mot de passe oublié ?</button>
+        </div>
+      </form>
 
-    // ⬇️ À remplacer par les valeurs de VOTRE projet Supabase
-    const SUPABASE_URL = 'https://yjkccrcyjbmvoqskwjao.supabase.co'
-    const SUPABASE_KEY = 'sb_publishable_a2Qedt4aN8vvqAp0PgRWag_akpvH4Ts'   // clé PUBLISHABLE uniquement, jamais la clé secrète
+      <!-- Formulaire d'Inscription -->
+      <form id="registerForm" class="hidden" onsubmit="handleRegister(event)">
+        <h2>Ajouter un utilisateur</h2>
+        <div class="form-group">
+          <label for="regNom">Nom</label>
+          <input type="text" id="regNom" required placeholder="Ex. DIOP" />
+        </div>
+        <div class="form-group">
+          <label for="regPrenoms">Prénoms</label>
+          <input type="text" id="regPrenoms" required placeholder="Ex. Aminata" />
+        </div>
+        <div class="form-group">
+          <label for="regEmail">Adresse email</label>
+          <input type="email" id="regEmail" required placeholder="aminata@domaine.com" />
+        </div>
+        <div class="form-group">
+          <label for="regPassword">Mot de passe</label>
+          <input type="password" id="regPassword" required minlength="6" placeholder="Minimum 6 caractères" />
+        </div>
+        <button type="submit" class="primary">Enregistrer l'utilisateur</button>
+      </form>
 
-    const supabase = createClient(SUPABASE_URL, SUPABASE_KEY)
-    const liste = document.getElementById('liste')
-    const statut = document.getElementById('statut')
+      <!-- Formulaire Mot de passe oublié -->
+      <form id="forgotForm" class="hidden" onsubmit="handleForgot(event)">
+        <h2>Réinitialiser le mot de passe</h2>
+        <div class="form-group">
+          <label for="forgotEmail">Adresse email du compte</label>
+          <input type="email" id="forgotEmail" required placeholder="Votre email enregistré" />
+        </div>
+        <div class="form-group">
+          <label for="newPassword">Nouveau mot de passe</label>
+          <input type="password" id="newPassword" required minlength="6" placeholder="Nouveau mot de passe" />
+        </div>
+        <button type="submit" class="primary">Mettre à jour le mot de passe</button>
+      </form>
+    </div>
 
-    // Lire les idées (les plus votées en premier)
-    async function charger() {
-      const { data, error } = await supabase
-        .from('idees')
-        .select('*')
-        .order('votes', { ascending: false })
-        .order('created_at', { ascending: false })
+    <!-- Tableau des Utilisateurs -->
+    <div class="card">
+      <h2>Tableau des utilisateurs</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Email</th>
+            <th>Nom</th>
+            <th>Prénoms</th>
+          </tr>
+        </thead>
+        <tbody id="usersTableBody"></tbody>
+      </table>
+    </div>
+  </div>
 
-      if (error) { statut.textContent = 'Erreur : ' + error.message; return }
+  <script>
+    // Données initiales stockées dans localStorage
+    const STORAGE_KEY = 'app_users_list';
+    let users = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [
+      { email: 'admin@exemple.com', nom: 'FOFANA', prenoms: 'Ndeye Binetou', password: 'Password123' }
+    ];
 
-      liste.innerHTML = ''
-      for (const idee of data) {
-        const div = document.createElement('div')
-        div.className = 'idee'
-        div.innerHTML = '<div><div class="t"></div><div class="auteur"></div></div><button class="vote"></button>'
-        // textContent (et non innerHTML) : personne ne peut injecter du code dans la page
-        div.querySelector('.t').textContent = idee.texte
-        div.querySelector('.auteur').textContent = idee.auteur
-        const bouton = div.querySelector('.vote')
-        bouton.textContent = '👍 ' + idee.votes
-        bouton.onclick = () => supabase.rpc('voter', { idee_id: idee.id })
-        liste.appendChild(div)
+    function saveUsers() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(users));
+      renderTable();
+    }
+
+    function showMessage(text, type) {
+      const box = document.getElementById('messageBox');
+      box.textContent = text;
+      box.className = 'alert ' + type;
+    }
+
+    function clearMessage() {
+      const box = document.getElementById('messageBox');
+      box.className = 'alert';
+      box.textContent = '';
+    }
+
+    function showView(view) {
+      clearMessage();
+      ['loginForm', 'registerForm', 'forgotForm'].forEach(id => document.getElementById(id).classList.add('hidden'));
+      ['tabLogin', 'tabRegister', 'tabForgot'].forEach(id => document.getElementById(id).classList.remove('active'));
+
+      if (view === 'login') {
+        document.getElementById('loginForm').classList.remove('hidden');
+        document.getElementById('tabLogin').classList.add('active');
+      } else if (view === 'register') {
+        document.getElementById('registerForm').classList.remove('hidden');
+        document.getElementById('tabRegister').classList.add('active');
+      } else if (view === 'forgot') {
+        document.getElementById('forgotForm').classList.remove('hidden');
+        document.getElementById('tabForgot').classList.add('active');
       }
     }
 
-    // Ajouter une idée
-    document.getElementById('form').onsubmit = async (e) => {
-      e.preventDefault()
-      const texte = document.getElementById('texte').value.trim()
-      const auteur = document.getElementById('auteur').value.trim() || 'Anonyme'
-      const { error } = await supabase.from('idees').insert({ texte, auteur })
-      if (error) { statut.textContent = 'Erreur : ' + error.message; return }
-      e.target.reset()
+    function handleRegister(e) {
+      e.preventDefault();
+      const nom = document.getElementById('regNom').value.trim();
+      const prenoms = document.getElementById('regPrenoms').value.trim();
+      const email = document.getElementById('regEmail').value.trim().toLowerCase();
+      const password = document.getElementById('regPassword').value;
+
+      if (users.some(u => u.email === email)) {
+        return showMessage("Cet email est déjà enregistré.", "error");
+      }
+
+      users.push({ email, nom, prenoms, password });
+      saveUsers();
+      e.target.reset();
+      showView('login');
+      showMessage("Utilisateur créé avec succès ! Vous pouvez vous connecter.", "success");
     }
 
-    // Temps réel : chaque ajout ou vote, chez n'importe qui, recharge la liste
-    supabase
-      .channel('mur')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'idees' }, charger)
-      .subscribe((etat) => {
-        statut.textContent = etat === 'SUBSCRIBED' ? '🟢 En direct' : 'État : ' + etat
-      })
+    function handleLogin(e) {
+      e.preventDefault();
+      const email = document.getElementById('loginEmail').value.trim().toLowerCase();
+      const password = document.getElementById('loginPassword').value;
 
-    charger()
+      const user = users.find(u => u.email === email && u.password === password);
+      if (!user) {
+        return showMessage("Email ou mot de passe incorrect.", "error");
+      }
+
+      clearMessage();
+      document.getElementById('welcomeText').textContent = `Connecté en tant que : ${user.prenoms} ${user.nom} (${user.email})`;
+      document.getElementById('sessionBar').classList.remove('hidden');
+      e.target.reset();
+    }
+
+    function handleForgot(e) {
+      e.preventDefault();
+      const email = document.getElementById('forgotEmail').value.trim().toLowerCase();
+      const newPassword = document.getElementById('newPassword').value;
+
+      const userIndex = users.findIndex(u => u.email === email);
+      if (userIndex === -1) {
+        return showMessage("Aucun compte trouvé avec cette adresse email.", "error");
+      }
+
+      users[userIndex].password = newPassword;
+      saveUsers();
+      e.target.reset();
+      showView('login');
+      showMessage("Mot de passe réinitialisé avec succès !", "success");
+    }
+
+    function logout() {
+      document.getElementById('sessionBar').classList.add('hidden');
+      showMessage("Vous avez été déconnecté.", "success");
+    }
+
+    function renderTable() {
+      const tbody = document.getElementById('usersTableBody');
+      tbody.innerHTML = '';
+      users.forEach((u, index) => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${index + 1}</td><td>${u.email}</td><td>${u.nom}</td><td>${u.prenoms}</td>`;
+        tbody.appendChild(tr);
+      });
+    }
+
+    renderTable();
   </script>
 </body>
 </html>
+
